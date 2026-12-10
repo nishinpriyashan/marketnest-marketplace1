@@ -1,0 +1,7 @@
+# Firebase App Hosting configuration
+# Set environment secrets in Firebase Console / `firebase apphosting:secrets:set`
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 4

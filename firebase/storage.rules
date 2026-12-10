@@ -1,0 +1,58 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.role == 'admin';
+    }
+
+    function isSeller() {
+      return isSignedIn() && request.auth.token.role == 'seller';
+    }
+
+    function isValidImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isValidReceipt() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('(image/(jpeg|png|webp)|application/pdf)');
+    }
+
+    // Public product images
+    match /products/{sellerId}/{productId}/{fileName} {
+      allow read: if true;
+      allow write: if (isSeller() && request.auth.uid == sellerId && isValidImage()) || isAdmin();
+    }
+
+    // Store logos & banners
+    match /stores/{sellerId}/{fileName} {
+      allow read: if true;
+      allow write: if (isSeller() && request.auth.uid == sellerId && isValidImage()) || isAdmin();
+    }
+
+    // Customer avatars
+    match /avatars/{uid}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == uid && isValidImage();
+    }
+
+    // Private payment receipts: customer uploads own, only customer or admin can read
+    match /payment-receipts/{customerId}/{orderId}/{fileName} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == customerId);
+      allow write: if isSignedIn() && request.auth.uid == customerId && isValidReceipt();
+    }
+
+    // Private seller verification documents
+    match /seller-docs/{uid}/{fileName} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isSignedIn() && request.auth.uid == uid && isValidReceipt();
+    }
+  }
+}
